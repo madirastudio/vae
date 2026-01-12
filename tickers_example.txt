@@ -1,0 +1,75 @@
+# Example ticker list for download_data.py
+# One ticker per line, comments start with #
+# Usage: python scripts/download_data.py --file tickers_example.txt --start 2020-01-01
+
+# Technology
+AAPL
+MSFT
+GOOGL
+META
+NVDA
+AMD
+INTC
+CSCO
+ORCL
+ADBE
+
+# Finance
+JPM
+BAC
+WFC
+GS
+MS
+C
+AXP
+BLK
+SCHW
+USB
+
+# Healthcare
+JNJ
+UNH
+PFE
+ABBV
+TMO
+ABT
+MRK
+LLY
+BMY
+AMGN
+
+# Consumer
+WMT
+AMZN
+HD
+MCD
+NKE
+SBUX
+TGT
+LOW
+DIS
+COST
+
+# Energy
+XOM
+CVX
+COP
+SLB
+EOG
+MPC
+PSX
+VLO
+OXY
+HAL
+
+# Industrials
+BA
+CAT
+GE
+HON
+UPS
+LMT
+RTX
+MMM
+DE
+UNP
