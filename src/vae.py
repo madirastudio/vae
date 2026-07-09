@@ -23,48 +23,68 @@ class ConditionalBetaVAE(nn.Module):
     Conditional β-VAE for learning latent risk factors.
     
     Architecture:
-    - Encoder: [N+1] → [512] → [256] → [2K] (μ and logσ²)
-    - Decoder: [K+1] → [256] → [512] → [N]
+    - Encoder: [N+1] → [h1] → [h2] → [2K] (μ and logσ²)
+    - Decoder: [K+1] → [h2] → [h1] → [N]
     - Activation: GELU
     - Normalization: LayerNorm after each hidden layer
-    
+    - Regularization: dropout after each hidden block
+
+    The default hidden widths (128, 64) are deliberately modest relative to the
+    ~2.8k training days available for a 50-asset panel. The earlier (512, 256)
+    network had enough capacity to memorise the training window, which produced
+    a strong in-sample R² but poor out-of-sample generalisation. A tighter
+    encoder/decoder plus dropout keeps the model in the regime where the latent
+    bottleneck — not memorisation — drives reconstruction.
+
     Parameters
     ----------
     input_dim : int
         Dimension of cross-sectional returns (N)
     latent_dim : int
         Dimension of latent factors (K)
+    hidden_dims : tuple of int, optional
+        Widths of the two hidden blocks (h1, h2). Defaults to (128, 64).
+    dropout : float, optional
+        Dropout probability applied after each hidden block. Defaults to 0.1.
     """
-    
-    def __init__(self, input_dim, latent_dim):
+
+    def __init__(self, input_dim, latent_dim, hidden_dims=(128, 64), dropout=0.1):
         super().__init__()
-        
+
         self.input_dim = input_dim
         self.latent_dim = latent_dim
-        
-        # Encoder: [N+1] → [512] → [256]
+        self.hidden_dims = tuple(hidden_dims)
+        self.dropout = dropout
+
+        h1, h2 = self.hidden_dims
+
+        # Encoder: [N+1] → [h1] → [h2]
         self.encoder = nn.Sequential(
-            nn.Linear(input_dim + 1, 512),
-            nn.LayerNorm(512),
+            nn.Linear(input_dim + 1, h1),
+            nn.LayerNorm(h1),
             nn.GELU(),
-            nn.Linear(512, 256),
-            nn.LayerNorm(256),
-            nn.GELU()
+            nn.Dropout(dropout),
+            nn.Linear(h1, h2),
+            nn.LayerNorm(h2),
+            nn.GELU(),
+            nn.Dropout(dropout)
         )
-        
+
         # Encoder output heads
-        self.fc_mu = nn.Linear(256, latent_dim)
-        self.fc_logvar = nn.Linear(256, latent_dim)
-        
-        # Decoder: [K+1] → [256] → [512] → [N]
+        self.fc_mu = nn.Linear(h2, latent_dim)
+        self.fc_logvar = nn.Linear(h2, latent_dim)
+
+        # Decoder: [K+1] → [h2] → [h1] → [N]
         self.decoder = nn.Sequential(
-            nn.Linear(latent_dim + 1, 256),
-            nn.LayerNorm(256),
+            nn.Linear(latent_dim + 1, h2),
+            nn.LayerNorm(h2),
             nn.GELU(),
-            nn.Linear(256, 512),
-            nn.LayerNorm(512),
+            nn.Dropout(dropout),
+            nn.Linear(h2, h1),
+            nn.LayerNorm(h1),
             nn.GELU(),
-            nn.Linear(512, input_dim)
+            nn.Dropout(dropout),
+            nn.Linear(h1, input_dim)
         )
     
     def encode(self, x, c):

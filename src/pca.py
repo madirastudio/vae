@@ -61,11 +61,16 @@ def fit_pca(X, n_factors):
     eigvals_k = eigvals[:n_factors]
     eigvecs_k = eigvecs[:, :n_factors]
     
-    # Loadings: B = V @ sqrt(Λ)
-    loadings = eigvecs_k @ np.diag(np.sqrt(eigvals_k))
-    
-    # Factor returns: F = X @ V
-    factors = X_centered @ eigvecs_k
+    # Guard against tiny/zero eigenvalues before taking square roots
+    eigvals_k_safe = np.clip(eigvals_k, 1e-12, None)
+
+    # Loadings: B = V @ sqrt(Λ)  (carry the factor variances)
+    loadings = eigvecs_k @ np.diag(np.sqrt(eigvals_k_safe))
+
+    # Factor returns: F = X @ V @ Λ^{-1/2}  (unit-variance factors, so that
+    # the reconstruction F @ B.T = X @ V @ V.T is the proper PCA projection
+    # and Cov(F) ≈ I keeps the risk decomposition consistent)
+    factors = X_centered @ eigvecs_k @ np.diag(1.0 / np.sqrt(eigvals_k_safe))
     
     # Explained variance
     total_var = eigvals.sum()
@@ -168,7 +173,7 @@ def fit_ppca(X, n_factors, tol=1e-6, max_iter=500):
         C = B_new @ B_new.T + sigma_sq_new * np.eye(N)
         
         try:
-            sign, logdet = linalg.slogdet(C)
+            sign, logdet = np.linalg.slogdet(C)
             if sign <= 0:
                 logdet = np.inf
             log_like = -0.5 * T * (N * np.log(2 * np.pi) + logdet)

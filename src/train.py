@@ -91,7 +91,11 @@ def train_vae(model, train_loader, val_loader, config):
     device = config.get('device', 'cpu')
     model = model.to(device)
     
-    optimizer = torch.optim.Adam(model.parameters(), lr=config['lr'])
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=config['lr'],
+        weight_decay=config.get('weight_decay', 0.0)
+    )
     
     # Compute total training steps for annealing
     steps_per_epoch = len(train_loader)
